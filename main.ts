@@ -13,7 +13,7 @@
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
-import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
+import { closeSync, lstatSync, openSync, readdirSync, readSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
@@ -22,8 +22,22 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 
+// Every screenshot a judge sees is 1280x480 and at most 256 KiB (checked by checkShot before they are copied).
+const SHOT_WIDTH = 1280;
+const SHOT_HEIGHT = 480;
+const SHOT_MAX_BYTES = 256 * 1024;
+
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+
+// Every screenshot a judge sees is 1280x480 and at most 256 KiB: checked, with the numbers printed, before any of
+// them is copied, so a wrong size or a heavy file stops the run instead of shipping.
+const shots = checkShot(join(here, 'screenshots'));
+if (!shots.ok) {
+  console.error('main.ts: screenshots/ refused: nothing was copied and no dossier.json was written.');
+  process.exit(1);
+}
+
 mkdirSync(join(out, 'screenshots'), { recursive: true });
 if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), join(out, 'screenshots'), { recursive: true });
 
@@ -174,4 +188,111 @@ function refusalReport(dir: string, root: 'game' | 'app', caps: DossierCaps, err
     ...found.map((line) => `  ${line}`),
     `(buildDossier stopped at the first it met: ${err.message})`,
   ].join('\n');
+}
+
+// ---- screenshot check: every shot the judge sees is 1280x480 and at most 256 KiB ----
+
+/** One file in screenshots/: what it is, how big it is, the pixels its header declares, and why it is refused. */
+type ShotFacts = {
+  name: string;
+  bytes: number;
+  kind: 'png' | 'jpeg' | 'unknown';
+  width: number;
+  height: number;
+  reasons: string[];
+};
+
+/**
+ * The pixel size a PNG or JPEG buffer declares in its header: a PNG's IHDR width and height, a JPEG's
+ * start-of-frame height and width, found by walking its marker segments. Reads headers, never pixels, and returns
+ * 0x0 for anything else, so a screenshots/ holding a GIF or a renamed text file is caught rather than trusted.
+ */
+function imageSize(b: Buffer): { kind: 'png' | 'jpeg' | 'unknown'; width: number; height: number } {
+  const sig = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+  if (b.length >= 24 && sig.every((v, i) => b[i] === v)) {
+    return { kind: 'png', width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+  }
+  if (b.length >= 4 && b[0] === 0xff && b[1] === 0xd8) {
+    let i = 2;
+    while (i + 9 <= b.length) {
+      if (b[i] !== 0xff) { i++; continue; }
+      const marker = b[i + 1]!;
+      if (marker === 0xff) { i++; continue; }
+      // Markers that carry no length payload, and the two that end the header walk.
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue; }
+      if (marker === 0xd9 || marker === 0xda) break;
+      const len = b.readUInt16BE(i + 2);
+      if (len < 2) break;
+      const isFrameHeader = marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc;
+      if (isFrameHeader) {
+        // length(2) precision(1) height(2) width(2) after the marker
+        return { kind: 'jpeg', width: b.readUInt16BE(i + 7), height: b.readUInt16BE(i + 5) };
+      }
+      i += 2 + len;
+    }
+    return { kind: 'jpeg', width: 0, height: 0 };
+  }
+  return { kind: 'unknown', width: 0, height: 0 };
+}
+
+/**
+ * Checks every plain file in `dir` (screenshots/, read in name order, dotfiles skipped) against the gate's limits:
+ * at most SHOT_MAX_BYTES bytes and exactly SHOT_WIDTH x SHOT_HEIGHT pixels, read from each file's own header.
+ * Prints one line per file and a summary to the console, and returns the facts with `ok` false if any file is
+ * refused. It is called before screenshots/ is copied, so a wrong shot stops the run instead of being handed in.
+ */
+function checkShot(dir: string): { ok: boolean; facts: ShotFacts[] } {
+  const n = (v: number): string => v.toLocaleString('en-US');
+  const facts: ShotFacts[] = [];
+
+  if (!existsSync(dir) || !lstatSync(dir).isDirectory()) {
+    console.log('checkShot: screenshots/ is missing or not a directory (there is nothing for a judge to see)');
+    return { ok: false, facts };
+  }
+
+  const names = readdirSync(dir)
+    .filter((name: string) => !name.startsWith('.'))
+    .sort();
+
+  for (const name of names) {
+    const path = join(dir, name);
+    const st = statSync(path);
+    if (!st.isFile()) {
+      facts.push({ name, bytes: 0, kind: 'unknown', width: 0, height: 0, reasons: ['not a plain file'] });
+      continue;
+    }
+    const head = Buffer.alloc(Math.min(st.size, 65536));
+    const fd = openSync(path, 'r');
+    try {
+      readSync(fd, head, 0, head.length, 0);
+    } finally {
+      closeSync(fd);
+    }
+    const size = imageSize(head);
+    const reasons: string[] = [];
+    if (st.size > SHOT_MAX_BYTES) reasons.push(`${n(st.size)} bytes, over the ${n(SHOT_MAX_BYTES)} allowed (256 KiB)`);
+    if (size.kind === 'unknown') reasons.push('neither a PNG nor a JPEG (its header is not one)');
+    else if (size.width !== SHOT_WIDTH || size.height !== SHOT_HEIGHT) {
+      reasons.push(`${size.kind === 'png' ? 'PNG' : 'JPEG'} ${size.width}x${size.height}, not ${SHOT_WIDTH}x${SHOT_HEIGHT}`);
+    }
+    facts.push({ name, bytes: st.size, kind: size.kind, width: size.width, height: size.height, reasons });
+  }
+
+  for (const f of facts) {
+    const what = f.kind === 'unknown' ? 'unknown' : `${f.kind.toUpperCase()} ${f.width}x${f.height}`;
+    console.log(`checkShot: screenshots/${f.name}: ${what}, ${n(f.bytes)} bytes - ${f.reasons.length === 0 ? 'ok' : `refused: ${f.reasons.join('; ')}`}`);
+  }
+
+  const bad = facts.filter((f) => f.reasons.length > 0);
+  const biggest = facts.reduce((m, f) => Math.max(m, f.bytes), 0);
+  if (facts.length === 0) {
+    console.log('checkShot: 0 screenshots, the judge would have nothing to see');
+    return { ok: false, facts };
+  }
+  if (bad.length === 0) {
+    console.log(`checkShot: ${facts.length}/${facts.length} screenshots ok - all ${SHOT_WIDTH}x${SHOT_HEIGHT}, largest ${n(biggest)} bytes of ${n(SHOT_MAX_BYTES)} allowed`);
+    return { ok: true, facts };
+  }
+  console.log(`checkShot: ${bad.length} of ${facts.length} screenshots refused (${bad.map((f) => f.name).join(', ')}); need ${SHOT_WIDTH}x${SHOT_HEIGHT} and at most ${n(SHOT_MAX_BYTES)} bytes each`);
+  return { ok: false, facts };
 }

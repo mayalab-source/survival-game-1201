@@ -3,9 +3,9 @@
 A single-file HTML5 survival game for the make.fun bounty **Make the best survival game**.
 Night blizzard, a campfire that must be kept alive, wolves that come in waves.
 
-[![bounty](https://img.shields.io/badge/bounty-best--survival--game--20261130--2200-2ea043)](https://make.fun/bounty/best-survival-game-20261130-2200)
-[![rank](https://img.shields.io/badge/rank-dev%20board-1f6feb)](https://make.fun/bounty/best-survival-game-20261130-2200)
-[![reward](https://img.shields.io/badge/reward-%24100%20pot-d29922)](https://make.fun/bounty/best-survival-game-20261130-2200)
+[![make.fun · best-survival-game-20261130-2200](https://make.fun/badge/best-survival-game-20261130-2200.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![rank](https://make.fun/badge/best-survival-game-20261130-2200/mayalab-source/survival-game-1201/rank.svg)](https://make.fun/bounty/best-survival-game-20261130-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
+[![reward](https://make.fun/badge/best-survival-game-20261130-2200/mayalab-source/survival-game-1201/reward.svg)](https://make.fun/bounty/best-survival-game-20261130-2200?utm_source=github&utm_medium=readme&utm_campaign=best-survival-game-20261130-2200)
 
 ## What it is
 
@@ -14,8 +14,8 @@ Night blizzard, a campfire that must be kept alive, wolves that come in waves.
 - Seeded PRNG (`mulberry32`) and a fixed 1/60 timestep, so the same input replays identically.
 - `?shot=start|play|end` renders a deterministic frame for the screenshots; `window.__game` exposes
   `score`, `over`, `frame`, `step`, `reset` and `snapshot()` for automated checks.
-- `main.ts` — the entry program: copies `game/` and `screenshots/` to the output directory and writes
-  `dossier.json` with the vendored make.fun library.
+- `main.ts` — the entry program: checks each screenshot is 1280×480 and at most 256 KiB, copies `game/`
+  and `screenshots/` to the output directory, and writes `dossier.json`.
 
 ## Play
 

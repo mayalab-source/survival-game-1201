@@ -286,23 +286,38 @@ function drawFire() {
 }
 function drawBears() {
   for (const b of S.bears) {
-    const x = Math.round(b.x), y = Math.max(50, Math.round(b.y));
+    const x = Math.round(b.x), y = Math.max(52, Math.round(b.y));
     const dir = b.x > S.px ? -1 : 1;
-    const st = Math.sin(b.t * 7);
-    const hx = x + dir * 7, hy = y - 4;
-    box(g, x - 8, y + 6, 16, 2, 'rgba(6,18,28,0.32)');
-    box(g, x - 5, y + 2, 3, Math.round(4 + st), C.bear2);
-    box(g, x + 2, y + 2, 3, Math.round(4 - st), C.bear2);
+    const st = Math.round(Math.sin(b.t * 7));
+    const hx = x + dir * 8, hy = y - 6;
+    const glow = (0.30 + 0.22 * Math.sin(b.t * 5 + b.x)).toFixed(2);
+    box(g, x - 9, y + 7, 18, 2, 'rgba(6,18,28,0.32)');
+    // rounded paws
+    disc(g, x - 5, y + 6 + st, 2, C.bear2);
+    disc(g, x + 3, y + 6 - st, 2, C.bear2);
+    // barrel body, haunch, shoulder highlight
     disc(g, x, y, 7, C.bear);
-    disc(g, x - dir * 3, y + 2, 5, C.bear);
+    disc(g, x - dir * 4, y + 1, 5, C.bear);
+    disc(g, x - dir * 2, y - 2, 3, '#ffffff');
+    // head
     disc(g, hx, hy, 5, C.bear);
-    box(g, hx + dir * 4, hy + 1, 2, 2, C.bear2);
+    // round ears
+    disc(g, hx - 2, hy - 5, 2, C.bear);
+    disc(g, hx + 2, hy - 5, 2, C.bear);
+    box(g, hx - 2, hy - 5, 1, 1, C.bear2);
+    box(g, hx + 2, hy - 5, 1, 1, C.bear2);
+    // muzzle with nose and mouth
+    disc(g, hx + dir * 3, hy + 2, 3, C.bear);
+    box(g, hx + dir * 4, hy + 2, 2, 1, '#ffffff');
     box(g, hx + dir * 5, hy + 1, 1, 1, C.bearInk);
-    box(g, hx + dir, hy - 1, 1, 1, C.bearInk);
-    disc(g, hx - dir * 2, hy - 4, 2, C.bear);
-    box(g, hx - dir * 2, hy - 4, 1, 1, C.bear2);
-    box(g, x - dir * 9, y - 2, 2, 3, C.bear2);
-    if (b.hp < 2) box(g, hx + dir * 4, hy + 3, 1, 2, C.bad);
+    box(g, hx + dir * 4, hy + 4, 2, 1, C.bearInk);
+    // glowing red eyes
+    disc(g, hx + dir * 2, hy - 1, 2, 'rgba(255,60,40,' + glow + ')');
+    box(g, hx + dir * 2, hy - 1, 1, 1, '#ff3b2f');
+    box(g, hx + dir * 2, hy - 2, 1, 1, '#ffd6cc');
+    // tail and claw mark
+    box(g, x - dir * 10, y - 2, 2, 3, C.bear2);
+    if (b.hp < 2) box(g, hx + dir * 4, hy + 4, 1, 2, C.bad);
   }
 }
 function drawPlayer() {

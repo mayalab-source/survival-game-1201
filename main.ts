@@ -28,7 +28,32 @@ const SHOT_HEIGHT = 480;
 const SHOT_MAX_BYTES = 256 * 1024;
 
 mkdirSync(out, { recursive: true });
-cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+
+// One line before the copy: what game/ weighs, so a run that ships the wrong tree shows it in the log.
+function countTree(dir: string): { files: number; bytes: number } {
+  let files = 0;
+  let bytes = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      const sub = countTree(path);
+      files += sub.files;
+      bytes += sub.bytes;
+    } else if (entry.isFile()) {
+      files += 1;
+      bytes += statSync(path).size;
+    }
+  }
+  return { files, bytes };
+}
+
+const gameDir = join(here, 'game');
+const gameTree = existsSync(gameDir) ? countTree(gameDir) : { files: 0, bytes: 0 };
+console.log(
+  `main.ts: game/ = ${gameTree.files} files, ${gameTree.bytes} bytes (${(gameTree.bytes / 1024).toFixed(1)} KiB)`,
+);
+
+cpSync(gameDir, join(out, 'game'), { recursive: true });
 
 // Every screenshot a judge sees is 1280x480 and at most 256 KiB: checked, with the numbers printed, before any of
 // them is copied, so a wrong size or a heavy file stops the run instead of shipping.

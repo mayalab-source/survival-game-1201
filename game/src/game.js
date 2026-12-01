@@ -364,6 +364,7 @@ function drawOverlay() {
     text(g, 'KAPAL PECAH DI LAUT ES', W / 2, 74, { size: 7, align: 'center', color: C.dim });
     text(g, 'JAGA API · TAMBAL LAMBUNG', W / 2, 86, { size: 7, align: 'center', color: C.paper });
     text(g, 'MANCING IKAN · USIR BERUANG', W / 2, 96, { size: 7, align: 'center', color: C.paper });
+    text(g, 'SELAMATKAN KAPAL', W / 2, 103, { size: 7, align: 'center', color: C.ember });
     frameBox(g, 104, 122, 112, 15, C.ember);
     text(g, 'SPASI / SENTUH', W / 2, 126, { size: 7, align: 'center', color: C.ember });
     text(g, 'WASD ATAU PANAH UNTUK JALAN', W / 2, 148, { size: 6, align: 'center', color: C.dim });

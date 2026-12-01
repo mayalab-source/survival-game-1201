@@ -343,17 +343,21 @@ function bar(x, y, w, v, col) {
   box(g, x, y, Math.round(w * Math.max(0, Math.min(1, v))), 3, col);
 }
 function drawHUD() {
-  box(g, 0, 0, W, 26, 'rgba(6,8,12,0.66)');
-  box(g, 0, 26, W, 1, 'rgba(240,178,107,0.30)');
+  const lowFire = S.fire < 10;
+  box(g, 0, 0, W, 30, 'rgba(6,8,12,0.66)');
+  box(g, 0, 30, W, 1, 'rgba(240,178,107,0.30)');
+  // row 1: stock, fire, hull, patches
   text(g, 'KAYU ' + S.wood, 6, 4, { size: 7, color: C.ember });
-  text(g, 'API ' + Math.ceil(S.fire), 52, 4, { size: 7, color: S.fire < 6 ? C.bad : C.ember });
+  text(g, 'API ' + Math.ceil(S.fire), 54, 4, { size: 7, color: lowFire ? C.bad : C.ember });
   text(g, 'LAMBUNG ' + Math.ceil(S.hull), 104, 4, { size: 7, color: S.hull < 35 ? C.bad : C.paper });
-  text(g, 'GEL ' + S.wave, 200, 4, { size: 7, color: C.paper });
-  text(g, 'SKOR ' + Math.floor(S.score), 240, 4, { size: 7, color: C.good });
-  bar(g, 6, 15, 40, S.fire / 60, C.flame2);
-  bar(g, 52, 15, 74, S.hull / 100, S.hull < 35 ? C.bad : C.good);
-  bar(g, 132, 15, 44, S.hunger / 100, C.ice);
-  text(g, 'IKAN ' + Math.round((S.fish / 2.6) * 100) + '%', 182, 13, { size: 6, color: C.dim });
+  text(g, 'TAMBAL ' + S.patched, 160, 4, { size: 7, color: C.paper });
+  bar(g, 6, 13, 40, S.fire / 60, lowFire ? C.bad : C.flame2);
+  bar(g, 54, 13, 90, S.hull / 100, S.hull < 35 ? C.bad : C.good);
+  bar(g, 152, 13, 58, S.hunger / 100, S.hunger < 20 ? C.bad : C.ice);
+  // row 2: progress
+  text(g, 'GEL ' + S.wave, 6, 20, { size: 7, color: C.paper });
+  text(g, 'SKOR ' + Math.floor(S.score), 54, 20, { size: 7, color: C.good });
+  text(g, 'IKAN ' + Math.round((S.fish / 2.6) * 100) + '%', 152, 20, { size: 7, color: C.dim });
 }
 function drawOverlay() {
   if (S.phase === 'start') {
